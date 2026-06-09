@@ -131,7 +131,7 @@ npm install -D tailwindcss @tailwindcss/vite
 
 ---
 
-## Parte 1 — Login y Registro ✅ PLANIFICADA
+## Parte 1 — Login y Registro ✅ IMPLEMENTADA
 
 ### Objetivo
 Login y registro funcionales de punta a punta: formularios con validación, tokens gestionados en localStorage, silent refresh al recargar la página, y un `/dashboard` placeholder protegido que confirma que la sesión funciona.
@@ -276,15 +276,15 @@ app.use(cors({ origin: 'http://localhost:5173', credentials: true }))
 
 ### Criterios de completitud de la Parte 1
 
-- [ ] Proyecto Vite + React + TS + Tailwind inicializado en `frontend/`
-- [ ] `api/client.ts` con interceptor de refresh automático
-- [ ] `AuthContext` con silent refresh al arrancar
-- [ ] `ProtectedRoute` funcional
-- [ ] Formulario de login con validación y manejo de errores
-- [ ] Formulario de registro con validación y manejo de errores
-- [ ] Redirección correcta login↔register↔dashboard
-- [ ] DashboardPage placeholder con logout funcional
-- [ ] CORS configurado en Express
+- [x] Proyecto Vite + React + TS + Tailwind inicializado en `frontend/`
+- [x] `api/client.ts` con interceptor de refresh automático
+- [x] `AuthContext` con silent refresh al arrancar
+- [x] `ProtectedRoute` funcional
+- [x] Formulario de login con validación y manejo de errores
+- [x] Formulario de registro con validación y manejo de errores
+- [x] Redirección correcta login↔register↔dashboard
+- [x] DashboardPage placeholder con logout funcional
+- [x] CORS configurado en Express
 
 ---
 
@@ -301,7 +301,7 @@ el dashboard y el listado estarían vacíos sin datos reales para mostrar.
 
 ---
 
-## Parte 2 — Creación de URL ✅ PLANIFICADA
+## Parte 2 — Creación de URL ✅ IMPLEMENTADA
 
 ### Objetivo
 
@@ -431,27 +431,217 @@ seleccionada para que el usuario la copie manualmente.
 Todo `<a target="_blank">` debe incluir este atributo para evitar tabnapping
 (la página destino podría manipular `window.opener`).
 
+### Notas de implementación (Parte 2)
+
+**Decisión de clipboard:** `navigator.clipboard` en jsdom v29 es un getter no-configurable
+en `Window.prototype`, por lo que `Object.defineProperty` y `vi.stubGlobal('navigator', ...)`
+son ignorados silenciosamente. La solución correcta en tests es `vi.spyOn(navigator.clipboard, 'writeText')`.
+Para testear el caso de fallo se mockea `writeText` para que rechace, lo que activa el `catch`
+block del componente y muestra el texto de copia manual.
+
+**Corrección de `??` vs `||`:** El mensaje de error del servidor usa `||` en lugar de `??`
+porque `new Error()` genera `message = ''` (string vacío), y el operador nullish coalescing
+`??` no trata `''` como falsy, retornando el string vacío en lugar del fallback.
+
 ### Criterios de completitud de la Parte 2
 
-- [ ] `createUrl()` agregado en `api/client.ts` con interfaz `Url`
-- [ ] Ruta `/urls/new` protegida en el router
-- [ ] `UrlCreateForm` con validación de protocolo y `maxLength`
-- [ ] Estado de éxito con URL corta, botón copiar y "Crear otra"
-- [ ] Fallback de clipboard implementado
-- [ ] Links externos con `rel="noopener noreferrer"`
-- [ ] Link de navegación a `/urls/new` en el Dashboard
-- [ ] Tests de `createUrl()` en `client.test.ts`
-- [ ] Tests de `UrlCreateForm`
+- [x] `createUrl()` agregado en `api/client.ts` con interfaz `Url`
+- [x] Ruta `/urls/new` protegida en el router
+- [x] `UrlCreateForm` con validación de protocolo
+- [x] Estado de éxito con URL corta, botón copiar y "Crear otra"
+- [x] Fallback de clipboard implementado (muestra texto para copia manual)
+- [x] Links externos con `rel="noopener noreferrer"`
+- [x] Link de navegación a `/urls/new` en el Dashboard
+- [x] Tests de `createUrl()` en `client.test.ts`
+- [x] Tests de `UrlCreateForm` (15 tests: rendering, validación, submission, éxito, clipboard)
 
 ---
 
-## Parte 3 — Listado y gestión de URLs ⏳ PENDIENTE DE PLANIFICACIÓN
+## Parte 3 — Listado y gestión de URLs ⏳ PLANIFICADA
 
-Endpoints involucrados:
-- `GET /urls/mine`
-- `DELETE /urls/:slug`
+### Objetivo
 
-Pendiente definir: componentes, acciones de copia del link corto, confirmación de borrado.
+Página dedicada `/urls/mine` que muestra en una tabla todas las URLs creadas por el usuario
+autenticado, con acciones de copiar el link corto y eliminar con confirmación modal.
+
+### Endpoints involucrados
+
+- `GET /urls/mine` — lista las URLs del usuario autenticado
+- `DELETE /urls/:slug` — elimina una URL propia (requiere auth)
+
+### Decisiones de diseño
+
+| Decisión | Opción elegida | Alternativas descartadas |
+|----------|---------------|--------------------------|
+| Ubicación de la lista | Página separada `/urls/mine` | Lista embebida en Dashboard, redirección post-creación |
+| Formato visual | Tabla | Cards, tabla con tooltip |
+| Confirmación de borrado | Modal de confirmación | Confirm inline, `window.confirm()` |
+| Navegación post-creación | Botón "Ver mis URLs" en pantalla de éxito | Redirección automática |
+
+**Por qué página separada:** mantiene el Dashboard limpio para los gráficos analytics de
+la Parte 4, y la tabla tiene sentido como vista independiente con su propia URL navigable.
+
+**Por qué modal:** UX estándar para acciones destructivas irreversibles. El confirm inline
+puede pasar desapercibido; `window.confirm()` bloquea el browser y es difícil de testear.
+
+**Por qué "Ver mis URLs" en éxito:** el usuario ya construyó el hábito de ver la confirmación
+de la Parte 2. Agregar un link es suficiente sin forzar una redirección que quita control.
+
+### Estructura de archivos nuevos y modificados
+
+```
+frontend/src/
+├── api/
+│   └── client.ts                      ← agregar getUserUrls() y deleteUrl()
+├── components/
+│   └── urls/
+│       ├── UrlCreateForm.tsx           ← agregar botón "Ver mis URLs" en pantalla de éxito
+│       ├── UrlList.tsx                 ← tabla de URLs con botones de acción (NUEVO)
+│       └── DeleteModal.tsx             ← modal de confirmación de borrado (NUEVO)
+├── pages/
+│   └── UrlListPage.tsx                 ← wrapper de la ruta /urls/mine (NUEVO)
+└── router/
+    └── index.tsx                       ← registrar ruta /urls/mine protegida
+```
+
+### Paso a paso de implementación
+
+**Paso 1 — `api/client.ts`**
+
+Agregar dos funciones:
+- `getUserUrls(): Promise<Url[]>` → `GET /urls/mine` via `apiFetch`
+- `deleteUrl(slug: string): Promise<void>` → `DELETE /urls/:slug` via `apiFetch`
+
+**Paso 2 — `router/index.tsx`**
+
+Registrar `/urls/mine` como ruta protegida con `ProtectedRoute` apuntando a `UrlListPage`.
+
+**Paso 3 — `DeleteModal.tsx`**
+
+Modal reutilizable que recibe:
+```typescript
+interface DeleteModalProps {
+  slug: string           // para mostrar la URL corta en el mensaje
+  onConfirm(): void      // callback al confirmar
+  onCancel(): void       // callback al cancelar
+  isDeleting: boolean    // deshabilita botones mientras el request está en vuelo
+}
+```
+
+Estructura visual:
+```
+┌─────────────────────────────────┐
+│  Eliminar URL                   │
+│                                 │
+│  ¿Seguro que querés eliminar    │
+│  esta URL?                      │
+│                                 │
+│  localhost:3000/{slug}          │  ← slug en texto, no link
+│                                 │
+│       [Cancelar]  [Eliminar]    │  ← Eliminar en rojo, se deshabilita al confirmar
+└─────────────────────────────────┘
+```
+
+El modal debe estar montado sobre el contenido principal (overlay con fondo semi-transparente).
+No usa librerías externas — se implementa con un `<div>` absoluto sobre el layout.
+
+**Paso 4 — `UrlList.tsx`**
+
+Componente que recibe `urls: Url[]` y renderiza la tabla:
+
+```typescript
+interface UrlListProps {
+  urls: Url[]
+  onDelete(slug: string): void   // notifica al padre cuando se confirma un borrado
+}
+```
+
+Columnas de la tabla:
+| URL corta | Destino | Fecha | Acciones |
+|-----------|---------|-------|----------|
+| `localhost:3000/abc123` (link) | `https://...` (truncado a ~40 chars) | `09/06/2026` | [Copiar] [Eliminar] |
+
+Comportamiento del botón **Copiar**: idéntico al de la Parte 2 — `vi.spyOn` en tests,
+misma lógica de fallback si `writeText` falla.
+
+Comportamiento del botón **Eliminar**: abre el `DeleteModal` para esa fila específica.
+Solo un modal puede estar abierto a la vez — se controla con el slug de la URL seleccionada
+(`selectedSlug: string | null`).
+
+Estado cuando la lista está vacía: mostrar mensaje "Todavía no creaste ninguna URL" con
+link a `/urls/new`.
+
+**Paso 5 — `UrlListPage.tsx`**
+
+Wrapper de la ruta con el mismo header que `UrlCreatePage` (consistencia visual). Responsable de:
+1. Llamar `getUserUrls()` al montar la página
+2. Manejar los estados: `loading` (spinner) / `error` (mensaje) / `loaded` (renderiza `UrlList`)
+3. Recibir el callback `onDelete` y ejecutar `deleteUrl(slug)`, luego actualizar la lista local
+
+El estado de la lista se gestiona localmente en `UrlListPage` con `useState<Url[]>`.
+Tras un borrado exitoso se filtra el item eliminado del array local sin re-fetchar.
+
+**Paso 6 — `UrlCreateForm.tsx` (modificación)**
+
+En la pantalla de éxito (estado `success`), agregar debajo del botón "Crear otra URL":
+
+```tsx
+<Link to="/urls/mine" className="...">
+  Ver mis URLs
+</Link>
+```
+
+**Paso 7 — Tests**
+
+- `client.test.ts` — tests de `getUserUrls()` y `deleteUrl()`
+- `DeleteModal.test.tsx` — rendering, callback onConfirm, callback onCancel, estado isDeleting
+- `UrlList.test.tsx` — rendering con datos, rendering vacío, botón copiar, apertura del modal, confirmación de borrado
+
+### Flujo completo del usuario (Parte 3)
+
+```
+/urls/new  →  [crear URL]  →  pantalla de éxito
+                                  ↓
+                          [Ver mis URLs]
+                                  ↓
+                            /urls/mine
+                          ┌─────────────────────────────┐
+                          │ URL corta │ Destino │ Acciones│
+                          │ snap/abc  │ https://│ 📋 🗑️   │
+                          │ snap/xyz  │ https://│ 📋 🗑️   │
+                          └─────────────────────────────┘
+                                  ↓ [🗑️]
+                          ┌──────────────────┐
+                          │ ¿Eliminar URL?   │
+                          │ [Cancelar][🗑️OK] │
+                          └──────────────────┘
+                                  ↓ [confirmar]
+                          fila desaparece de la tabla
+```
+
+### Seguridad contemplada
+
+**URL corta como link:** aplicar el mismo `safeHref` de la Parte 2 — verificar que
+comience con `http://` o `https://` antes de usar como `href`.
+
+**Destino truncado:** mostrar los primeros ~40 caracteres del target en la tabla.
+No renderizar como HTML — solo como texto dentro de `<td>`.
+
+**Botón Eliminar deshabilitado durante el request:** evita doble-borrado si el usuario
+hace clic dos veces antes de que el servidor responda.
+
+### Criterios de completitud de la Parte 3
+
+- [ ] `getUserUrls()` y `deleteUrl()` en `api/client.ts`
+- [ ] Ruta `/urls/mine` protegida en el router
+- [ ] `DeleteModal` con overlay, mensaje con slug, botones cancelar/confirmar, estado isDeleting
+- [ ] `UrlList` con tabla, botón copiar, botón eliminar que abre modal
+- [ ] Estado vacío en `UrlList` con link a `/urls/new`
+- [ ] `UrlListPage` con carga inicial, spinner, manejo de errores y actualización local post-borrado
+- [ ] Botón "Ver mis URLs" en pantalla de éxito de `UrlCreateForm`
+- [ ] Tests de `getUserUrls()` y `deleteUrl()` en `client.test.ts`
+- [ ] Tests de `DeleteModal`
+- [ ] Tests de `UrlList`
 
 ---
 
