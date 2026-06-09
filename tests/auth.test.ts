@@ -4,6 +4,13 @@ import jwt from 'jsonwebtoken'
 vi.mock('../src/modules/auth/auth.repository.js', () => ({
   insertUser: vi.fn(),
   findByEmail: vi.fn(),
+  findById: vi.fn(),
+}))
+
+vi.mock('../src/modules/auth/tokens.repository.js', () => ({
+  createRefreshToken: vi.fn().mockReturnValue('mock-refresh-token'),
+  findRefreshToken: vi.fn(),
+  deleteRefreshToken: vi.fn(),
 }))
 
 vi.mock('bcrypt', () => ({

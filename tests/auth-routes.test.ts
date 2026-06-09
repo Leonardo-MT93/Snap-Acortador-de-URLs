@@ -4,6 +4,8 @@ import request from 'supertest'
 vi.mock('../src/modules/auth/auth.service.js', () => ({
   register: vi.fn(),
   login: vi.fn(),
+  refreshAccessToken: vi.fn(),
+  logoutUser: vi.fn(),
 }))
 
 vi.mock('../src/modules/urls/urls.service.js', () => ({
@@ -19,8 +21,11 @@ const app = createApp()
 
 const mockResult = {
   token: 'jwt.token.here',
+  refreshToken: 'refresh.token.here',
   userId: 1,
   email: 'alice@example.com',
+  name: 'Alice',
+  createdAt: '2024-01-01T00:00:00',
 }
 
 describe('POST /auth/register', () => {
@@ -146,5 +151,87 @@ describe('POST /auth/login', () => {
     })
 
     expect(res.status).toBe(401)
+  })
+})
+
+describe('POST /auth/refresh', () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  it('returns 200 with new access token when refresh token is valid', async () => {
+    vi.mocked(authService.refreshAccessToken).mockReturnValue({ token: 'new.jwt.token' })
+
+    const res = await request(app)
+      .post('/auth/refresh')
+      .send({ refreshToken: 'valid-refresh-token' })
+
+    expect(res.status).toBe(200)
+    expect(res.body).toMatchObject({ token: expect.any(String) })
+    expect(authService.refreshAccessToken).toHaveBeenCalledWith('valid-refresh-token')
+  })
+
+  it('returns 401 when refreshToken is missing from body', async () => {
+    const res = await request(app).post('/auth/refresh').send({})
+
+    expect(res.status).toBe(401)
+    expect(res.body).toMatchObject({ error: 'Unauthorized' })
+    expect(authService.refreshAccessToken).not.toHaveBeenCalled()
+  })
+
+  it('returns 401 when refresh token is not found in DB', async () => {
+    vi.mocked(authService.refreshAccessToken).mockImplementation(() => {
+      throw Object.assign(new Error('Invalid refresh token'), { status: 401 })
+    })
+
+    const res = await request(app)
+      .post('/auth/refresh')
+      .send({ refreshToken: 'unknown-token' })
+
+    expect(res.status).toBe(401)
+    expect(res.body).toMatchObject({ error: 'Unauthorized' })
+  })
+
+  it('returns 401 when refresh token is expired', async () => {
+    vi.mocked(authService.refreshAccessToken).mockImplementation(() => {
+      throw Object.assign(new Error('Refresh token expired'), { status: 401 })
+    })
+
+    const res = await request(app)
+      .post('/auth/refresh')
+      .send({ refreshToken: 'expired-token' })
+
+    expect(res.status).toBe(401)
+    expect(res.body.message).toMatch(/expired/)
+  })
+})
+
+describe('POST /auth/logout', () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  it('returns 204 and revokes the refresh token', async () => {
+    vi.mocked(authService.logoutUser).mockReturnValue(undefined)
+
+    const res = await request(app)
+      .post('/auth/logout')
+      .send({ refreshToken: 'valid-refresh-token' })
+
+    expect(res.status).toBe(204)
+    expect(authService.logoutUser).toHaveBeenCalledWith('valid-refresh-token')
+  })
+
+  it('returns 204 even when refreshToken is missing (idempotent)', async () => {
+    const res = await request(app).post('/auth/logout').send({})
+
+    expect(res.status).toBe(204)
+    expect(authService.logoutUser).not.toHaveBeenCalled()
+  })
+
+  it('returns 204 even when refresh token does not exist (idempotent)', async () => {
+    vi.mocked(authService.logoutUser).mockReturnValue(undefined)
+
+    const res = await request(app)
+      .post('/auth/logout')
+      .send({ refreshToken: 'already-deleted-token' })
+
+    expect(res.status).toBe(204)
   })
 })

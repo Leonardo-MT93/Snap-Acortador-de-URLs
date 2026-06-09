@@ -6,6 +6,7 @@ vi.mock('../src/modules/urls/urls.service.js', () => ({
   createUrl: vi.fn(),
   findBySlug: vi.fn(),
   listUrls: vi.fn(),
+  listUserUrls: vi.fn(),
   deleteUrl: vi.fn(),
 }))
 
@@ -15,6 +16,7 @@ vi.mock('../src/modules/clicks/clicks.repository.js', () => ({
 
 import { createApp } from '../src/app.js'
 import * as urlsService from '../src/modules/urls/urls.service.js'
+
 
 const SECRET = 'dev-secret-change-in-production'
 
@@ -146,6 +148,65 @@ describe('DELETE /urls/:slug', () => {
       .set('Authorization', `Bearer ${makeToken()}`)
 
     expect(res.status).toBe(404)
+  })
+})
+
+describe('GET /urls/mine', () => {
+  const app = createApp()
+
+  beforeEach(() => vi.clearAllMocks())
+
+  it('returns 200 with only the authenticated user URLs', async () => {
+    const userUrl = { ...mockUrl, userId: 1 }
+    vi.mocked(urlsService.listUserUrls).mockReturnValue([userUrl])
+
+    const res = await request(app)
+      .get('/urls/mine')
+      .set('Authorization', `Bearer ${makeToken(1)}`)
+
+    expect(res.status).toBe(200)
+    expect(res.body).toHaveLength(1)
+    expect(res.body[0]).toMatchObject({ slug: 'abc123', userId: 1 })
+    expect(urlsService.listUserUrls).toHaveBeenCalledWith(1)
+  })
+
+  it('returns 200 with empty array when user has no URLs', async () => {
+    vi.mocked(urlsService.listUserUrls).mockReturnValue([])
+
+    const res = await request(app)
+      .get('/urls/mine')
+      .set('Authorization', `Bearer ${makeToken(1)}`)
+
+    expect(res.status).toBe(200)
+    expect(res.body).toEqual([])
+  })
+
+  it('returns 401 when no token is provided', async () => {
+    const res = await request(app).get('/urls/mine')
+
+    expect(res.status).toBe(401)
+    expect(urlsService.listUserUrls).not.toHaveBeenCalled()
+  })
+
+  it('returns 401 when token is invalid', async () => {
+    const res = await request(app)
+      .get('/urls/mine')
+      .set('Authorization', 'Bearer token-invalido')
+
+    expect(res.status).toBe(401)
+    expect(urlsService.listUserUrls).not.toHaveBeenCalled()
+  })
+
+  it('returns only URLs belonging to the requesting user', async () => {
+    const user1Url = { ...mockUrl, id: 1, userId: 1 }
+    vi.mocked(urlsService.listUserUrls).mockReturnValue([user1Url])
+
+    const res = await request(app)
+      .get('/urls/mine')
+      .set('Authorization', `Bearer ${makeToken(1)}`)
+
+    expect(res.body.every((u: { userId: number }) => u.userId === 1)).toBe(true)
+    expect(urlsService.listUserUrls).toHaveBeenCalledWith(1)
   })
 })
 

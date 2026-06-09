@@ -16,3 +16,7 @@ export function insertUser(email: string, passwordHash: string, name: string): U
 export function findByEmail(email: string): User | undefined {
   return getDb().prepare(`${SELECT} WHERE email = ?`).get(email) as User | undefined
 }
+
+export function findById(id: number): User | undefined {
+  return getDb().prepare(`${SELECT} WHERE id = ?`).get(id) as User | undefined
+}

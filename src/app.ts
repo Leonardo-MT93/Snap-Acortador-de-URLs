@@ -1,4 +1,5 @@
 import express from 'express'
+import cors from 'cors'
 import { requestLogger } from './shared/middleware/request-logger.js'
 import { notFound } from './shared/middleware/not-found.js'
 import { errorHandler } from './shared/middleware/error-handler.js'
@@ -11,6 +12,7 @@ import { recordClick } from './modules/clicks/clicks.repository.js'
 export function createApp() {
   const app = express()
 
+  app.use(cors({ origin: ['http://localhost:5173', 'http://localhost:5174'], credentials: true }))
   app.use(requestLogger)
   app.use(express.json())
 

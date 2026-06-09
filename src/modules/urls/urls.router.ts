@@ -1,5 +1,5 @@
 import { Router } from 'express'
-import { createUrl, listUrls, deleteUrl } from './urls.service.js'
+import { createUrl, listUrls, listUserUrls, deleteUrl } from './urls.service.js'
 import { authenticate } from '../../shared/middleware/authenticate.js'
 
 export const urlsRouter = Router()
@@ -20,6 +20,10 @@ urlsRouter.post('/', authenticate, (req, res, next) => {
 
 urlsRouter.get('/', (_req, res) => {
   res.json(listUrls())
+})
+
+urlsRouter.get('/mine', authenticate, (req, res) => {
+  res.json(listUserUrls(req.user!.userId))
 })
 
 urlsRouter.delete('/:slug', authenticate, (req, res, next) => {

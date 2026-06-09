@@ -19,6 +19,10 @@ export function listUrls(): Url[] {
   return getDb().prepare(`${SELECT} ORDER BY id DESC`).all() as Url[]
 }
 
+export function listUrlsByUser(userId: number): Url[] {
+  return getDb().prepare(`${SELECT} WHERE user_id = ? ORDER BY id DESC`).all(userId) as Url[]
+}
+
 export function deleteUrl(id: number): void {
   getDb().prepare('DELETE FROM urls WHERE id = ?').run(id)
 }

@@ -1,5 +1,5 @@
 import { Router } from 'express'
-import { register, login } from './auth.service.js'
+import { register, login, refreshAccessToken, logoutUser } from './auth.service.js'
 
 export const authRouter = Router()
 
@@ -60,4 +60,29 @@ authRouter.post('/login', async (req, res, next) => {
     }
     next(err)
   }
+})
+
+authRouter.post('/refresh', (req, res, next) => {
+  const { refreshToken } = req.body as Record<string, unknown>
+  if (!refreshToken || typeof refreshToken !== 'string') {
+    res.status(401).json({ error: 'Unauthorized', message: '"refreshToken" is required' }); return
+  }
+  try {
+    const result = refreshAccessToken(refreshToken)
+    res.json(result)
+  } catch (err) {
+    const e = err as { status?: number; message: string }
+    if (e.status === 401) {
+      res.status(401).json({ error: 'Unauthorized', message: e.message }); return
+    }
+    next(err)
+  }
+})
+
+authRouter.post('/logout', (req, res) => {
+  const { refreshToken } = req.body as Record<string, unknown>
+  if (refreshToken && typeof refreshToken === 'string') {
+    logoutUser(refreshToken)
+  }
+  res.status(204).end()
 })

@@ -48,9 +48,18 @@ export function migrate(): void {
       clicked_at TEXT    NOT NULL DEFAULT (datetime('now'))
     );
 
-    CREATE INDEX IF NOT EXISTS idx_clicks_url_id   ON clicks(url_id);
-    CREATE INDEX IF NOT EXISTS idx_clicks_url_date ON clicks(url_id, clicked_at);
-    CREATE INDEX IF NOT EXISTS idx_urls_user_id    ON urls(user_id);
+    CREATE TABLE IF NOT EXISTS refresh_tokens (
+      id         INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id    INTEGER NOT NULL REFERENCES users(id),
+      token      TEXT    NOT NULL UNIQUE,
+      expires_at TEXT    NOT NULL,
+      created_at TEXT    NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_clicks_url_id      ON clicks(url_id);
+    CREATE INDEX IF NOT EXISTS idx_clicks_url_date    ON clicks(url_id, clicked_at);
+    CREATE INDEX IF NOT EXISTS idx_urls_user_id       ON urls(user_id);
+    CREATE INDEX IF NOT EXISTS idx_refresh_tokens_tok ON refresh_tokens(token);
   `)
 
   // Idempotent upgrade: add user_id to tables created before this migration

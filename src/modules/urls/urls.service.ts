@@ -3,6 +3,7 @@ import {
   insertUrl,
   findBySlug as repoFind,
   listUrls as repoList,
+  listUrlsByUser as repoListByUser,
   deleteUrl as repoDelete,
 } from './urls.repository.js'
 import type { Url } from '../../shared/types/index.js'
@@ -23,6 +24,10 @@ export function findBySlug(slug: string): Url | undefined {
 
 export function listUrls(): Url[] {
   return repoList()
+}
+
+export function listUserUrls(userId: number): Url[] {
+  return repoListByUser(userId)
 }
 
 export function deleteUrl(slug: string, userId: number): void {
