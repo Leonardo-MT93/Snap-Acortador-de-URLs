@@ -6,6 +6,8 @@ import {
   refreshAccessToken,
   apiFetch,
   createUrl,
+  getUserUrls,
+  deleteUrl,
   ACCESS_TOKEN_KEY,
   REFRESH_TOKEN_KEY,
   USER_KEY,
@@ -273,5 +275,59 @@ describe('apiFetch — 204 No Content', () => {
 
     const result = await apiFetch('/some-endpoint', { method: 'DELETE' })
     expect(result).toBeUndefined()
+  })
+})
+
+describe('getUserUrls', () => {
+  it('calls GET /urls/mine with auth header and returns URL array', async () => {
+    localStorage.setItem(ACCESS_TOKEN_KEY, 'my-token')
+
+    const urls = [
+      { id: 1, slug: 'abc123', target: 'https://example.com', userId: 1, createdAt: '2026-01-01T00:00:00' },
+      { id: 2, slug: 'xyz789', target: 'https://other.com', userId: 1, createdAt: '2026-01-02T00:00:00' },
+    ]
+    mockFetch.mockResolvedValueOnce(jsonRes(200, urls))
+
+    const result = await getUserUrls()
+
+    const [url, init] = mockFetch.mock.calls[0] as [string, RequestInit]
+    expect(url).toContain('/urls/mine')
+    expect(init.method).toBeUndefined()
+    expect((init.headers as Record<string, string>)['Authorization']).toBe('Bearer my-token')
+    expect(result).toEqual(urls)
+  })
+
+  it('throws with status 401 when not authenticated', async () => {
+    mockFetch.mockResolvedValueOnce(jsonRes(401, { message: 'Unauthorized' }))
+
+    await expect(getUserUrls()).rejects.toMatchObject({ status: 401 })
+  })
+})
+
+describe('deleteUrl', () => {
+  it('calls DELETE /urls/:slug with auth header', async () => {
+    localStorage.setItem(ACCESS_TOKEN_KEY, 'my-token')
+    mockFetch.mockResolvedValueOnce(emptyRes(204))
+
+    await deleteUrl('abc123')
+
+    const [url, init] = mockFetch.mock.calls[0] as [string, RequestInit]
+    expect(url).toContain('/urls/abc123')
+    expect(init.method).toBe('DELETE')
+    expect((init.headers as Record<string, string>)['Authorization']).toBe('Bearer my-token')
+  })
+
+  it('throws with status 403 when trying to delete another user\'s URL', async () => {
+    localStorage.setItem(ACCESS_TOKEN_KEY, 'my-token')
+    mockFetch.mockResolvedValueOnce(jsonRes(403, { message: 'Forbidden' }))
+
+    await expect(deleteUrl('abc123')).rejects.toMatchObject({ status: 403 })
+  })
+
+  it('throws with status 404 when the URL does not exist', async () => {
+    localStorage.setItem(ACCESS_TOKEN_KEY, 'my-token')
+    mockFetch.mockResolvedValueOnce(jsonRes(404, { message: 'Not found' }))
+
+    await expect(deleteUrl('nonexistent')).rejects.toMatchObject({ status: 404 })
   })
 })

@@ -5,6 +5,7 @@ import LoginPage from '../pages/LoginPage'
 import RegisterPage from '../pages/RegisterPage'
 import DashboardPage from '../pages/DashboardPage'
 import UrlCreatePage from '../pages/UrlCreatePage'
+import UrlListPage from '../pages/UrlListPage'
 
 function Spinner() {
   return (
@@ -40,6 +41,14 @@ export default function AppRouter() {
         element={
           <ProtectedRoute>
             <UrlCreatePage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/urls/mine"
+        element={
+          <ProtectedRoute>
+            <UrlListPage />
           </ProtectedRoute>
         }
       />

@@ -24,5 +24,7 @@ export function listUrlsByUser(userId: number): Url[] {
 }
 
 export function deleteUrl(id: number): void {
-  getDb().prepare('DELETE FROM urls WHERE id = ?').run(id)
+  const db = getDb()
+  db.prepare('DELETE FROM clicks WHERE url_id = ?').run(id)
+  db.prepare('DELETE FROM urls WHERE id = ?').run(id)
 }

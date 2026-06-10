@@ -129,3 +129,11 @@ export async function logoutUser(refreshToken: string): Promise<void> {
     body: JSON.stringify({ refreshToken }),
   })
 }
+
+export async function getUserUrls(): Promise<Url[]> {
+  return apiFetch<Url[]>('/urls/mine')
+}
+
+export async function deleteUrl(slug: string): Promise<void> {
+  return apiFetch<void>(`/urls/${slug}`, { method: 'DELETE' })
+}

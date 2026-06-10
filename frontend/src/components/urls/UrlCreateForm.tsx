@@ -119,10 +119,17 @@ export default function UrlCreateForm() {
 
         <button
           onClick={handleReset}
-          className="w-full bg-blue-600 hover:bg-blue-700 text-white font-medium py-2 px-4 rounded-lg transition-colors text-sm"
+          className="w-full mb-3 bg-blue-600 hover:bg-blue-700 text-white font-medium py-2 px-4 rounded-lg transition-colors text-sm"
         >
           Crear otra URL
         </button>
+
+        <Link
+          to="/urls/mine"
+          className="block w-full text-center border border-gray-300 hover:bg-gray-50 text-gray-700 font-medium py-2 px-4 rounded-lg transition-colors text-sm"
+        >
+          Ver mis URLs
+        </Link>
       </div>
     )
   }
