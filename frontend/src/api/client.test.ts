@@ -8,6 +8,7 @@ import {
   createUrl,
   getUserUrls,
   deleteUrl,
+  getDashboardData,
   ACCESS_TOKEN_KEY,
   REFRESH_TOKEN_KEY,
   USER_KEY,
@@ -329,5 +330,52 @@ describe('deleteUrl', () => {
     mockFetch.mockResolvedValueOnce(jsonRes(404, { message: 'Not found' }))
 
     await expect(deleteUrl('nonexistent')).rejects.toMatchObject({ status: 404 })
+  })
+})
+
+const DASHBOARD_RESULT = {
+  totals: { urls: 10, clicks: 142, urlsThisMonth: 3, clicksThisMonth: 38 },
+  clicksPerDay: [
+    { date: '2026-05-10', clicks: 5 },
+    { date: '2026-05-11', clicks: 12 },
+  ],
+  period: { days: 30, from: '2026-05-10', to: '2026-06-09' },
+}
+
+describe('getDashboardData', () => {
+  it('calls GET /dashboard?days=30 with auth header', async () => {
+    localStorage.setItem(ACCESS_TOKEN_KEY, 'my-token')
+    mockFetch.mockResolvedValueOnce(jsonRes(200, DASHBOARD_RESULT))
+
+    await getDashboardData(30)
+
+    const [url, init] = mockFetch.mock.calls[0] as [string, RequestInit]
+    expect(url).toContain('/dashboard?days=30')
+    expect(init.method).toBeUndefined()
+    expect((init.headers as Record<string, string>)['Authorization']).toBe('Bearer my-token')
+  })
+
+  it('calls GET /dashboard?days=7 when days=7', async () => {
+    localStorage.setItem(ACCESS_TOKEN_KEY, 'my-token')
+    mockFetch.mockResolvedValueOnce(jsonRes(200, DASHBOARD_RESULT))
+
+    await getDashboardData(7)
+
+    const [url] = mockFetch.mock.calls[0] as [string]
+    expect(url).toContain('/dashboard?days=7')
+  })
+
+  it('returns the dashboard data correctly', async () => {
+    localStorage.setItem(ACCESS_TOKEN_KEY, 'my-token')
+    mockFetch.mockResolvedValueOnce(jsonRes(200, DASHBOARD_RESULT))
+
+    const result = await getDashboardData(30)
+    expect(result).toEqual(DASHBOARD_RESULT)
+  })
+
+  it('throws with status 401 when not authenticated', async () => {
+    mockFetch.mockResolvedValueOnce(jsonRes(401, { message: 'Unauthorized' }))
+
+    await expect(getDashboardData(30)).rejects.toMatchObject({ status: 401 })
   })
 })

@@ -92,19 +92,36 @@ Stack elegido: **React + Vite + TypeScript + Tailwind CSS**
 frontend/
 ├── src/
 │   ├── api/
-│   │   └── client.ts          ← fetch wrapper + interceptor de refresh automático
+│   │   ├── client.ts              ← fetch wrapper, interceptor de refresh, todas las funciones de API
+│   │   └── client.test.ts
 │   ├── context/
-│   │   └── AuthContext.tsx    ← estado global de sesión
+│   │   ├── AuthContext.tsx        ← estado global de sesión
+│   │   └── AuthContext.test.tsx
 │   ├── pages/
 │   │   ├── LoginPage.tsx
 │   │   ├── RegisterPage.tsx
-│   │   └── DashboardPage.tsx  ← placeholder hasta Parte 2
+│   │   ├── DashboardPage.tsx      ← analytics: totales, selector período, gráfico Recharts
+│   │   ├── DashboardPage.test.tsx
+│   │   ├── UrlCreatePage.tsx      ← wrapper de /urls/new
+│   │   └── UrlListPage.tsx        ← wrapper de /urls/mine
 │   ├── components/
-│   │   └── auth/
-│   │       ├── LoginForm.tsx
-│   │       └── RegisterForm.tsx
+│   │   ├── auth/
+│   │   │   ├── LoginForm.tsx
+│   │   │   ├── LoginForm.test.tsx
+│   │   │   ├── RegisterForm.tsx
+│   │   │   └── RegisterForm.test.tsx
+│   │   └── urls/
+│   │       ├── UrlCreateForm.tsx
+│   │       ├── UrlCreateForm.test.tsx
+│   │       ├── UrlList.tsx
+│   │       ├── UrlList.test.tsx
+│   │       ├── DeleteModal.tsx
+│   │       └── DeleteModal.test.tsx
 │   ├── router/
-│   │   └── index.tsx          ← React Router + ProtectedRoute
+│   │   ├── index.tsx              ← React Router + ProtectedRoute
+│   │   └── index.test.tsx
+│   ├── test/
+│   │   └── setup.ts              ← jest-dom + clipboard polyfill para jsdom
 │   ├── App.tsx
 │   └── main.tsx
 ├── index.html
@@ -457,7 +474,7 @@ porque `new Error()` genera `message = ''` (string vacío), y el operador nullis
 
 ---
 
-## Parte 3 — Listado y gestión de URLs ⏳ PLANIFICADA
+## Parte 3 — Listado y gestión de URLs ✅ IMPLEMENTADA
 
 ### Objetivo
 
@@ -632,22 +649,158 @@ hace clic dos veces antes de que el servidor responda.
 
 ### Criterios de completitud de la Parte 3
 
-- [ ] `getUserUrls()` y `deleteUrl()` en `api/client.ts`
-- [ ] Ruta `/urls/mine` protegida en el router
-- [ ] `DeleteModal` con overlay, mensaje con slug, botones cancelar/confirmar, estado isDeleting
-- [ ] `UrlList` con tabla, botón copiar, botón eliminar que abre modal
-- [ ] Estado vacío en `UrlList` con link a `/urls/new`
-- [ ] `UrlListPage` con carga inicial, spinner, manejo de errores y actualización local post-borrado
-- [ ] Botón "Ver mis URLs" en pantalla de éxito de `UrlCreateForm`
-- [ ] Tests de `getUserUrls()` y `deleteUrl()` en `client.test.ts`
-- [ ] Tests de `DeleteModal`
-- [ ] Tests de `UrlList`
+- [x] `getUserUrls()` y `deleteUrl()` en `api/client.ts`
+- [x] Ruta `/urls/mine` protegida en el router
+- [x] `DeleteModal` con overlay, mensaje con slug, botones cancelar/confirmar, estado isDeleting
+- [x] `UrlList` con tabla, botón copiar, botón eliminar que abre modal
+- [x] Estado vacío en `UrlList` con link a `/urls/new`
+- [x] `UrlListPage` con carga inicial, spinner, manejo de errores y actualización local post-borrado
+- [x] Botón "Ver mis URLs" en pantalla de éxito de `UrlCreateForm`
+- [x] Tests de `getUserUrls()` y `deleteUrl()` en `client.test.ts`
+- [x] Tests de `DeleteModal`
+- [x] Tests de `UrlList`
 
 ---
 
-## Parte 4 — Dashboard analytics ⏳ PENDIENTE DE PLANIFICACIÓN
+## Parte 4 — Dashboard analytics ✅ IMPLEMENTADA
 
-Endpoints involucrados:
-- `GET /dashboard?days=30`
+### Objetivo
 
-Pendiente definir: componentes, librería de gráficos, selector de período.
+Dashboard analítico completo en `/dashboard` con 4 tarjetas de totales, selector de período y gráfico de barras de clicks por día usando **Recharts**.
+
+### Librería elegida: Recharts
+
+Se eligió Recharts sobre alternativas (Chart.js, implementación nativa SVG) por su API declarativa basada en componentes React, integración natural con TypeScript y tamaño razonable (~90kb gzip). Se instala en `frontend/` con:
+
+```bash
+npm install recharts
+```
+
+### Endpoint involucrado
+
+- `GET /dashboard?days=N` — requiere `Authorization: Bearer <token>`, acepta `days` entre 1 y 90 (default 30)
+
+### Tipos nuevos en `api/client.ts`
+
+```typescript
+interface DashboardTotals {
+  urls: number
+  clicks: number
+  urlsThisMonth: number
+  clicksThisMonth: number
+}
+
+interface ClicksPerDay {
+  date: string   // "YYYY-MM-DD"
+  clicks: number
+}
+
+interface DashboardData {
+  totals: DashboardTotals
+  clicksPerDay: ClicksPerDay[]
+  period: { days: number; from: string; to: string }
+}
+```
+
+Función agregada:
+```typescript
+getDashboardData(days: number): Promise<DashboardData>
+// → GET /dashboard?days={days}
+```
+
+### Estructura de archivos modificados
+
+```
+frontend/src/
+├── api/
+│   └── client.ts              ← agregar DashboardData, DashboardTotals, ClicksPerDay, getDashboardData()
+└── pages/
+    └── DashboardPage.tsx      ← reescritura completa (reemplaza el placeholder)
+```
+
+### Componentes del DashboardPage
+
+**Header:**
+- Link "Acortar URL" → `/urls/new`
+- Link "Mis URLs" → `/urls/mine`
+- Botón "Cerrar sesión"
+
+**Cuerpo (cuando `status === 'loaded'`):**
+
+1. **4 tarjetas de totales** en grid 2×2 (sm: 4×1):
+   - Total URLs
+   - Total clicks
+   - URLs este mes
+   - Clicks este mes
+
+2. **Selector de período** — 3 botones con `aria-pressed`:
+   - 7 días / 30 días (activo por defecto) / 90 días
+   - Al cambiar el período se vuelve a hacer fetch con el nuevo valor
+
+3. **Gráfico de barras (Recharts):**
+   - `<ResponsiveContainer width="100%" height={240}>`
+   - `<BarChart data={clicksPerDay}>`
+   - Eje X con fechas formateadas como `dd/mm` (función `formatDate`)
+   - Eje Y sin decimales
+   - `<CartesianGrid>` horizontal, `<Tooltip>` con label "Fecha:"
+   - `<Bar dataKey="clicks" fill="#2563eb">`
+
+**Estados de la página:**
+- `loading` → spinner (`role="status" aria-label="Cargando"`)
+- `error` → alerta (`role="alert"`) con el mensaje del servidor o fallback "Error al cargar el dashboard"
+- `loaded` → tarjetas + selector + gráfico
+
+### Testing — estrategia para Recharts
+
+Recharts renderiza SVG complejo que jsdom no maneja correctamente. Se usa un mock de módulo completo:
+
+```typescript
+vi.mock('recharts', () => ({
+  BarChart: ({ children }) => <div data-testid="bar-chart">{children}</div>,
+  Bar: () => null,
+  XAxis: () => null,
+  YAxis: () => null,
+  CartesianGrid: () => null,
+  Tooltip: () => null,
+  ResponsiveContainer: ({ children }) => <div>{children}</div>,
+}))
+```
+
+Esto permite testear la lógica de la página (fetching, estados, selector de período, logout) sin depender del renderizado SVG.
+
+### Navegación completa entre páginas (post Parte 4)
+
+Todos los headers tienen navegación cruzada — el usuario nunca queda atrapado en una página:
+
+| Página | Header: links disponibles |
+|--------|--------------------------|
+| `/dashboard` | Acortar URL · Mis URLs · Cerrar sesión |
+| `/urls/new` | Dashboard · Mis URLs · Cerrar sesión |
+| `/urls/mine` | Dashboard · Acortar URL · Cerrar sesión |
+
+### Criterios de completitud de la Parte 4
+
+- [x] `recharts` instalado en `frontend/`
+- [x] Interfaces `DashboardData`, `DashboardTotals`, `ClicksPerDay` en `api/client.ts`
+- [x] `getDashboardData(days)` en `api/client.ts`
+- [x] `DashboardPage` reescrito con header de navegación, 4 tarjetas, selector de período y gráfico de barras
+- [x] Estados loading / error / loaded con roles ARIA correctos
+- [x] Selector de período con `aria-pressed` y re-fetch al cambiar
+- [x] Links de navegación agregados en `UrlCreatePage` y `UrlListPage`
+- [x] Tests de `getDashboardData()` en `client.test.ts` (4 tests)
+- [x] Tests de `DashboardPage` en `DashboardPage.test.tsx` (14 tests: loading, error, tarjetas, gráfico, período, header, logout)
+
+### Totales de tests al finalizar la Parte 4
+
+| Suite | Tests |
+|-------|-------|
+| `api/client.test.ts` | 27 |
+| `context/AuthContext.test.tsx` | 8 |
+| `components/auth/LoginForm.test.tsx` | 8 |
+| `components/auth/RegisterForm.test.tsx` | 8 |
+| `components/urls/UrlCreateForm.test.tsx` | 15 |
+| `components/urls/DeleteModal.test.tsx` | 6 |
+| `components/urls/UrlList.test.tsx` | 13 |
+| `pages/DashboardPage.test.tsx` | 14 |
+| `router/index.test.tsx` | 3 |
+| **Total** | **110** |

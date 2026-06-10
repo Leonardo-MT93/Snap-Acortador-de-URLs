@@ -137,3 +137,25 @@ export async function getUserUrls(): Promise<Url[]> {
 export async function deleteUrl(slug: string): Promise<void> {
   return apiFetch<void>(`/urls/${slug}`, { method: 'DELETE' })
 }
+
+export interface DashboardTotals {
+  urls: number
+  clicks: number
+  urlsThisMonth: number
+  clicksThisMonth: number
+}
+
+export interface ClicksPerDay {
+  date: string
+  clicks: number
+}
+
+export interface DashboardData {
+  totals: DashboardTotals
+  clicksPerDay: ClicksPerDay[]
+  period: { days: number; from: string; to: string }
+}
+
+export async function getDashboardData(days: number): Promise<DashboardData> {
+  return apiFetch<DashboardData>(`/dashboard?days=${days}`)
+}
